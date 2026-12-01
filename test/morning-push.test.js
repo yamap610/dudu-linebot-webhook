@@ -57,6 +57,17 @@ test('累積帳單未達 1000 元時不列入每日待繳提醒', async () => {
   assert.deepEqual(result.map((item) => item.price), [1440]);
 });
 
+test('最後一期以明確期限計算提醒，無視已逾期的週期公式', async () => {
+  const finalBill = bill('電信費_台灣大哥大', '2026-11-08', 689);
+  finalBill.properties['準備取消'] = { checkbox: true };
+  finalBill.properties['本期繳費期限'] = { date: { start: '2026-12-09' } };
+  const notion = { queryAll: async () => [finalBill] };
+  assert.deepEqual(await getUpcomingBills(notion, 'db', '2026-12-01'), []);
+  const [reminder] = await getUpcomingBills(notion, 'db', '2026-12-06');
+  assert.equal(reminder.dueDate, '2026-12-09');
+  assert.equal(reminder.price, 689);
+});
+
 test('情境 a：累積 242、門檻 1000、沒有期限，不發任何提醒', async () => {
   const notion = { queryAll: async (dbId) => (dbId === 'bill-db' ? [accumulatedBill(242)] : []) };
   const config = { billDbId: 'bill-db', billMonthsDbId: 'months-db' };

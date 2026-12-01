@@ -2,6 +2,29 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const bot = require('../lib/bot');
 
+test('LINE 繳費查詢顯示最後一期的明確期限和本期金額', async () => {
+  const notion = { queryAll: async () => [{
+    id: '0f4447cd7721832d8af501569eb4ae07',
+    properties: {
+      名稱: { title: [{ plain_text: '電信費_台灣大哥大' }] },
+      下次繳費: { formula: { type: 'string', string: '2026-11-08' } },
+      本期繳費期限: { date: { start: '2026-12-09' } },
+      準備取消: { checkbox: true },
+      價格: { number: 689 },
+      金額帳期: { rich_text: [{ plain_text: '202610' }] },
+    },
+  }] };
+  const config = { billDbId: 'db' };
+  const [message] = await bot.handleCommand({ action: 'bills_all' }, notion, config);
+  const json = JSON.stringify(message);
+  assert.match(json, /\$689（準備取消）/);
+  assert.doesNotMatch(json, /上期金額|202610/);
+  assert.deepEqual(message, bot.billsMessage([{
+    name: '電信費_台灣大哥大', dueDate: '2026-12-09', price: 689,
+    paused: false, cancelling: true, finalBill: true,
+  }], 'all', undefined, config));
+});
+
 test('繳費清單只顯示內容並統一導向 App 管理', () => {
   const item = {
     id: 'a90447cd77218293b11b81d4fda86c3d', name: '電信費_台灣大哥大', price: 999,
