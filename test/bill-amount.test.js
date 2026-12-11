@@ -45,13 +45,18 @@ test('繳費清單只顯示內容並統一導向 App 管理', () => {
   assert.match(menuJson, /openKeyboard/);
 });
 
-test('累積帳單未達門檻時顯示累積中而不是催繳', () => {
-  const json = JSON.stringify(bot.billsMessage([{
-    id: 'fet', name: '電信費_遠傳', price: 841, dueDate: '', paused: false,
-    accumulating: true, threshold: 1000,
-  }], 'month', '2026-11-17'));
-  assert.match(json, /🟡 累積中/);
-  assert.match(json, /\$841／\$1,000/);
+test('LINE 查詢暫記帳單時會讀取月份明細', async () => {
+  const notion = { queryAll: async (db) => db === 'months'
+    ? ['2026/11', '2026/12'].map((month, index) => ({ properties: {
+      帳單月份: { rich_text: [{ plain_text: month }] }, 金額: { number: [242, 615][index] },
+    } }))
+    : [{ id: 'fet', properties: {
+      名稱: { title: [{ plain_text: '電信費_遠傳' }] }, 價格: { number: 857 },
+    } }] };
+  const [message] = await bot.handleCommand({ action: 'bills' }, notion, { billDbId: 'bills', billMonthsDbId: 'months' });
+  const json = JSON.stringify(message);
+  assert.match(json, /🟡 暫記中 \$857/);
+  assert.match(json, /2026\/11 \$242.*2026\/12 \$615/);
   assert.doesNotMatch(json, /今天到期|逾期/);
 });
 

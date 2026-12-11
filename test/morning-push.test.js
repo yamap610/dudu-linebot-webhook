@@ -43,7 +43,7 @@ test('待繳包含逾期與未來 3 天，排除較晚及暫停項目', async ()
   assert.deepEqual(result.map((item) => item.name), ['已過期', '今天', '三天內']);
 });
 
-test('累積帳單未達 1000 元時不列入每日待繳提醒', async () => {
+test('正式帳單未達 1000 元仍列入每日待繳提醒', async () => {
   const under = bill('電信費_遠傳', '2026-07-15', 841);
   under.properties['累積計費'] = { checkbox: true };
   under.properties['累積門檻'] = { number: 1000 };
@@ -54,7 +54,7 @@ test('累積帳單未達 1000 元時不列入每日待繳提醒', async () => {
   reached.properties['本期繳費期限'] = { date: { start: '2026-07-15' } };
   const notion = { queryAll: async () => [under, reached] };
   const result = await getUpcomingBills(notion, 'db', '2026-07-14');
-  assert.deepEqual(result.map((item) => item.price), [1440]);
+  assert.deepEqual(result.map((item) => item.price), [841, 1440]);
 });
 
 test('最後一期以明確期限計算提醒，無視已逾期的週期公式', async () => {
@@ -90,22 +90,22 @@ test('情境 b：累積 1042、門檻 1000、沒有期限，只在週一溫和�
   assert.deepEqual(await getAccumulatedBillNotices(notion, config, '2026-11-16', false), []);
   const text = buildMorningMessage({ today: '2026-11-16', accumulatedBillNotices: monday });
   assert.match(text, /遠傳累積已達 NT\$1,042/);
-  assert.match(text, /收到帳單後請到 App 填寫繳費期限/);
+  assert.match(text, /收到帳單後請到 App 登記應繳金額和期限/);
   assert.match(text, /2026\/10 NT\$242[\s\S]*2026\/11 NT\$800[\s\S]*合計 NT\$1,042/);
 });
 
-test('情境 c：累積 1042、期限是 3 天後，套用每日催繳並列出月份明細', async () => {
-  const months = [billMonth('fet-id', '2026/10', 242), billMonth('fet-id', '2026/11', 800)];
+test('正式應繳金額與暫記合計不同時，提醒分別列出', async () => {
+  const months = [billMonth('fet-id', '2026/11', 242), billMonth('fet-id', '2026/12', 615)];
   const notion = { queryAll: async (dbId) => (dbId === 'bill-db'
-    ? [accumulatedBill(1042, '2026-11-19')]
+    ? [accumulatedBill(859, '2026-12-23')]
     : months) };
   const bills = await getUpcomingBills(notion, {
     billDbId: 'bill-db', billMonthsDbId: 'months-db',
-  }, '2026-11-16');
+  }, '2026-12-20');
   assert.equal(bills.length, 1);
-  const text = buildMorningMessage({ today: '2026-11-16', bills });
+  const text = buildMorningMessage({ today: '2026-12-20', bills });
   assert.match(text, /3 天後到期/);
-  assert.match(text, /2026\/10 NT\$242[\s\S]*2026\/11 NT\$800[\s\S]*合計 NT\$1,042/);
+  assert.match(text, /2026\/11 NT\$242[\s\S]*2026\/12 NT\$615[\s\S]*暫記合計 NT\$857[\s\S]*應繳 NT\$859/);
 });
 
 test('情境 d：一般帳單維持原本 3 天內提醒行為', async () => {
