@@ -95,9 +95,13 @@ test('情境 b：累積 1042、門檻 1000、沒有期限，只在週一溫和�
 });
 
 test('正式應繳金額與暫記合計不同時，提醒分別列出', async () => {
-  const months = [billMonth('fet-id', '2026/11', 242), billMonth('fet-id', '2026/12', 615)];
+  const months = [
+    billMonth('fet-id', '2026/11', 242), billMonth('fet-id', '2026/12', 615), billMonth('fet-id', '2027/01', 599),
+  ];
+  const statement = accumulatedBill(859, '2026-12-23');
+  statement.properties['金額帳期'] = { rich_text: [{ plain_text: '本期:2026/11、2026/12' }] };
   const notion = { queryAll: async (dbId) => (dbId === 'bill-db'
-    ? [accumulatedBill(859, '2026-12-23')]
+    ? [statement]
     : months) };
   const bills = await getUpcomingBills(notion, {
     billDbId: 'bill-db', billMonthsDbId: 'months-db',
@@ -106,6 +110,7 @@ test('正式應繳金額與暫記合計不同時，提醒分別列出', async ()
   const text = buildMorningMessage({ today: '2026-12-20', bills });
   assert.match(text, /3 天後到期/);
   assert.match(text, /2026\/11 NT\$242[\s\S]*2026\/12 NT\$615[\s\S]*暫記合計 NT\$857[\s\S]*應繳 NT\$859/);
+  assert.doesNotMatch(text, /2027\/01|599/);
 });
 
 test('情境 d：一般帳單維持原本 3 天內提醒行為', async () => {

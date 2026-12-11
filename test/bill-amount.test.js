@@ -60,6 +60,17 @@ test('LINE 查詢暫記帳單時會讀取月份明細', async () => {
   assert.doesNotMatch(json, /今天到期|逾期/);
 });
 
+test('LINE 繳費清單分開標示本期帳單和下期暫記', () => {
+  const json = JSON.stringify(bot.billsMessage([{
+    name: '電信費_遠傳', price: 857, dueDate: '2026-12-23', accumulating: true,
+    amountPeriod: '本期:2026/11、2026/12',
+    months: [{ month: '2026/11', amount: 242 }, { month: '2026/12', amount: 615 }, { month: '2027/01', amount: 599 }],
+  }], 'month', '2026-12-11'));
+  assert.match(json, /12\/23 \$857/);
+  assert.match(json, /2026\/12 \$615・本期帳單/);
+  assert.match(json, /2027\/01 \$599・下期暫記/);
+});
+
 test('固定金額不顯示更新日，未來到期日不顯示年份', () => {
   const json = JSON.stringify(bot.billsMessage([{
     id: 'a90447cd77218293b11b81d4fda86c3d', name: 'Netflix', price: 390,
